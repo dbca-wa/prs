@@ -27,7 +27,7 @@ dependencies = [
   "extract-msg==0.58.2",
   "webtemplate-dbca==1.9.1",
   "geojson==3.3.0",
-  "typesense==2.1.1",
+  "typesense==2.2.0",
   "pdfminer-six==20260107",
   "docx2txt==0.9",
   "celery[redis]==5.7.0",

@@ -1831,7 +1831,7 @@ requires-dist = [
     { name = "requests", specifier = "==2.34.2" },
     { name = "sentry-sdk", extras = ["django"], specifier = "==2.75.0" },
     { name = "shapely", specifier = "==2.2.0" },
-    { name = "typesense", specifier = "==2.1.1" },
+    { name = "typesense", specifier = "==2.2.0" },
     { name = "unidecode", specifier = "==1.4.0" },
     { name = "webtemplate-dbca", specifier = "==1.9.1" },
     { name = "whitenoise", extras = ["brotli"], specifier = "==6.12.0" },
@@ -2391,15 +2391,15 @@ wheels = [
 
 [[package]]
 name = "typesense"
-version = "2.1.1"
+version = "2.2.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "httpx" },
     { name = "typing-extensions" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/5c/25/5e582ea98ffe6df71e9db8c4288a9bc9179efbace1d49a371e716ffd93f1/typesense-2.1.1.tar.gz", hash = "sha256:5d1fded865ecf9a9e564a4e6b8aa9229c34287e958dc3b16eec408376d142a42", size = 97341, upload-time = "2026-10-23T09:23:19.964Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/62/16/6b1d5391cd63e918bbfed609b8aecb13dd7adb185a9e820c74e66f523007/typesense-2.2.0.tar.gz", hash = "sha256:a76923f05bc55662acbd7fe247fbeacf05ad84b98964e05b2d70db4dd71f306a", size = 108321, upload-time = "2026-11-25T14:28:40.586Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/38/22/d848100d45976e612865251f89607d941199003d24a622b8afc5b9503b88/typesense-2.1.1-py3-none-any.whl", hash = "sha256:e37f799be67cc3a948ac756826e0c2451882a61d37d4da6235a4a80c2436afd6", size = 160564, upload-time = "2026-10-23T09:23:18.461Z" },
+    { url = "https://files.pythonhosted.org/packages/cc/c2/3f93427e0f8aed7b1db87c246d321b8c94ae180e1ce5bcfa92d0e2177049/typesense-2.2.0-py3-none-any.whl", hash = "sha256:2b14cfaa284e89d183a3b9c76966f6dff62f7b430f8a822792e2287af6a1f2cb", size = 175111, upload-time = "2026-11-25T14:28:38.963Z" },
 ]
 
 [[package]]
