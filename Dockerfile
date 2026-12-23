@@ -2,7 +2,7 @@
 # Args to centralise versions.
 # PYTHON_VERSION is the DHI builder and runtime stage tag.
 ARG PYTHON_VERSION=3.13-debian13-dev
-ARG UV_VERSION=0.13
+ARG UV_VERSION=0.14
 
 # ---- Stages ----
 FROM ghcr.io/astral-sh/uv:${UV_VERSION} AS uv
