@@ -1,3 +1,4 @@
+import logging
 import os
 import sys
 import tomllib
@@ -99,7 +100,8 @@ INSTALLED_APPS = (
     "crispy_forms",
     "crispy_bootstrap5",
     "webtemplate_dbca",
-    "django_celery_results",
+    "django_tasks",
+    "django_tasks_db",
     "referral",
     "reports",
     "harvester",
@@ -181,14 +183,14 @@ ALLOWED_UPLOAD_EXTENSIONS = [
 ]
 # Maximum size of a single uploaded file, in bytes (50 MiB). Uploads are read
 # into memory in places (e.g. search indexing), so an unbounded upload can
-# exhaust a web or Celery worker.
+# exhaust a web or task worker.
 MAX_UPLOAD_SIZE_BYTES = env("MAX_UPLOAD_SIZE_BYTES", 52428800)
 # Maximum size a zip archive may expand to, in bytes (500 MiB). Guards against
 # zip bombs being expanded in memory by the shapefile parser.
 MAX_UPLOAD_UNCOMPRESSED_BYTES = env("MAX_UPLOAD_UNCOMPRESSED_BYTES", 524288000)
 
 # Timeouts (in seconds) for outbound HTTP requests, so a slow or unresponsive
-# upstream service cannot tie up a web or Celery worker indefinitely.
+# upstream service cannot tie up a web or task worker indefinitely.
 HTTP_CONNECT_TIMEOUT = env("HTTP_CONNECT_TIMEOUT", 5)
 HTTP_READ_TIMEOUT = env("HTTP_READ_TIMEOUT", 20)
 HTTP_TIMEOUT = (HTTP_CONNECT_TIMEOUT, HTTP_READ_TIMEOUT)
@@ -348,10 +350,8 @@ TYPESENSE_PORT = env("TYPESENSE_PORT", 8108)
 TYPESENSE_PROTOCOL = env("TYPESENSE_PROTOCOL", "http")
 TYPESENSE_CONN_TIMEOUT = env("TYPESENSE_CONN_TIMEOUT", 2)
 
-# Celery config
-BROKER_URL = env("CELERY_BROKER_URL", "redis://localhost:6379/0")
-CELERY_RESULT_BACKEND = "django-db"
-CELERY_TIMEZONE = TIME_ZONE
+# Async task config (django-tasks + django_tasks_db backend)
+TASKS = {"default": {"BACKEND": "django_tasks_db.DatabaseBackend", "QUEUES": ["default"]}}
 
 
 def sentry_excluded_exceptions(event, hint):
@@ -380,21 +380,26 @@ def sentry_excluded_exceptions(event, hint):
 SENTRY_DSN = env("SENTRY_DSN", None)
 SENTRY_SAMPLE_RATE = env("SENTRY_SAMPLE_RATE", 1.0)  # Error sampling rate
 SENTRY_TRANSACTION_SAMPLE_RATE = env("SENTRY_TRANSACTION_SAMPLE_RATE", 0.0)  # Transaction sampling
-SENTRY_PROFILES_SAMPLE_RATE = env("SENTRY_PROFILES_SAMPLE_RATE", 0.0)  # Proportion of sampled transactions to profile.
 SENTRY_ENVIRONMENT = env("SENTRY_ENVIRONMENT", None)
 if SENTRY_DSN and SENTRY_ENVIRONMENT:
     import sentry_sdk
     from sentry_sdk.integrations.django import DjangoIntegration
+    from sentry_sdk.integrations.logging import LoggingIntegration
 
     sentry_sdk.init(
         dsn=SENTRY_DSN,
         sample_rate=SENTRY_SAMPLE_RATE,
         traces_sample_rate=SENTRY_TRANSACTION_SAMPLE_RATE,
-        profiles_sample_rate=SENTRY_PROFILES_SAMPLE_RATE,
         environment=SENTRY_ENVIRONMENT,
         release=APPLICATION_VERSION_NO,
         before_send=sentry_excluded_exceptions,
-        integrations=[DjangoIntegration(cache_spans=True)],
+        integrations=[
+            DjangoIntegration(cache_spans=True),
+            LoggingIntegration(
+                breadcrumb_level=logging.WARNING,
+                event_level=logging.ERROR,
+            ),
+        ],
     )
 
 # Sentry crons

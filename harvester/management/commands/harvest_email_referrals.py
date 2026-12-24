@@ -1,11 +1,11 @@
 import logging
+from contextlib import nullcontext
 
 from django.conf import settings
 from django.contrib.auth.models import Group
 from django.core.management.base import BaseCommand
 from harvester.utils import email_harvest_actions, harvest_unread_emails, import_harvested_refs
-from sentry_sdk.crons import capture_checkin
-from sentry_sdk.crons.consts import MonitorStatus
+from sentry_sdk.crons import monitor
 
 
 class Command(BaseCommand):
@@ -24,7 +24,6 @@ class Command(BaseCommand):
             "--purge-email",
             action="store_true",
             dest="purge_email",
-            required=False,
             help="Mark processed email as read and flag for deletion",
         )
 
@@ -32,13 +31,16 @@ class Command(BaseCommand):
         logger = logging.getLogger("harvester")
 
         # Optionally run this management command in the context of a Sentry cron monitor.
-        if settings.SENTRY_CRON_HARVEST_EMAIL:
-            logger.info(f"Checking in Sentry Cron Monitor: {settings.SENTRY_CRON_HARVEST_EMAIL}")
-            check_in_id = capture_checkin(
-                monitor_slug=settings.SENTRY_CRON_HARVEST_EMAIL,
-                status=MonitorStatus.IN_PROGRESS,
-            )
+        monitor_slug = settings.SENTRY_CRON_HARVEST_EMAIL
+        cron_monitor = nullcontext()
+        if monitor_slug:
+            logger.info(f"Checking in Sentry Cron Monitor: {monitor_slug}")
+            cron_monitor = monitor(monitor_slug=monitor_slug)
 
+        with cron_monitor:
+            self._harvest(options, logger)
+
+    def _harvest(self, options, logger):
         actions = []
 
         # Download unread emails from each specifed source email address.
@@ -61,10 +63,3 @@ class Command(BaseCommand):
             logger.info("Completed, email sent")
         else:
             logger.info("Completed")
-
-        if settings.SENTRY_CRON_HARVEST_EMAIL:
-            capture_checkin(
-                monitor_slug=settings.SENTRY_CRON_HARVEST_EMAIL,
-                check_in_id=check_in_id,
-                status=MonitorStatus.OK,
-            )

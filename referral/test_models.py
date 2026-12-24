@@ -8,9 +8,9 @@ from django.contrib.gis.geos import Polygon
 from django.core import mail
 from django.test import TestCase
 from django.urls import reverse
-from mixer.backend.django import mixer
 from taggit.models import Tag
 
+from prs.testing import make, pick
 from referral.models import (
     Agency,
     Bookmark,
@@ -65,56 +65,67 @@ class PrsTestCase(TestCase):
         profile, c = UserProfile.objects.get_or_create(user=self.ro_user)
 
         # Create some random lookup data
-        mixer.cycle(2).blend(DopTrigger)
-        mixer.cycle(2).blend(Region)
-        mixer.cycle(2).blend(OrganisationType)
-        mixer.cycle(2).blend(ConditionCategory)
-        mixer.cycle(2).blend(LocalGovernment)
-        mixer.blend(Organisation, name="Western Australian Planning Commission", slug="wapc")
-        mixer.cycle(2).blend(Organisation, type=mixer.SELECT)
+        make(DopTrigger, _quantity=2)
+        make(Region, _quantity=2)
+        make(OrganisationType, _quantity=2)
+        make(ConditionCategory, _quantity=2)
+        make(LocalGovernment, _quantity=2)
+        make(Organisation, name="Western Australian Planning Commission", slug="wapc")
+        make(Organisation, _quantity=2, type=pick(OrganisationType))
         # Ensure that required TaskState objects exist.
-        mixer.blend(TaskState, name="Stopped")
-        mixer.blend(TaskState, name="In progress")
-        mixer.blend(TaskState, name="Completed")
+        make(TaskState, name="Stopped")
+        make(TaskState, name="In progress")
+        make(TaskState, name="Completed")
         # Ensure that required TaskType objects exist.
-        mixer.blend(TaskType, name="Assess a referral")
-        mixer.blend(TaskType, name="Conditions clearance request")
+        make(TaskType, name="Assess a referral")
+        make(TaskType, name="Conditions clearance request")
         # Ensure that required referral types exists.
-        mixer.blend(ReferralType, name="Subdivision", slug="subdivision")
-        mixer.blend(ReferralType, name="Development application", slug="development-application")
-        mixer.blend(ReferralType, name="Clearing Permit - DWER", slug="clearing-permit-dwer")
-        mixer.cycle(2).blend(ReferralType, initial_task=mixer.SELECT)
-        mixer.cycle(2).blend(NoteType)
-        mixer.cycle(2).blend(Agency)
-        mixer.cycle(2).blend(Tag)
+        make(ReferralType, name="Subdivision", slug="subdivision")
+        make(ReferralType, name="Development application", slug="development-application")
+        make(ReferralType, name="Clearing Permit - DWER", slug="clearing-permit-dwer")
+        make(ReferralType, _quantity=2, initial_task=pick(TaskType))
+        make(NoteType, _quantity=2)
+        make(Agency, _quantity=2)
+        make(Tag, _quantity=2)
 
         if not Referral.objects.exists():
             # Create some referral data
-            mixer.cycle(2).blend(
-                Referral, type=mixer.SELECT, agency=mixer.SELECT, referring_org=mixer.SELECT, referral_date=date.today(), search_vector=None
-            )
-            mixer.cycle(2).blend(
-                Task, type=mixer.SELECT, referral=mixer.SELECT, state=mixer.SELECT, assigned_user=self.n_user, search_vector=None
-            )
-            mixer.cycle(2).blend(Note, referral=mixer.SELECT, type=mixer.SELECT, note=mixer.RANDOM, search_vector=None)
-            mixer.cycle(2).blend(Record, referral=mixer.SELECT, search_vector=None)
-            mixer.cycle(2).blend(ModelCondition, category=mixer.SELECT)
-            mixer.cycle(2).blend(
-                Condition,
-                referral=mixer.SELECT,
-                category=mixer.SELECT,
-                condition=mixer.RANDOM,
-                model_condition=mixer.SELECT,
-                proposed_condition=mixer.RANDOM,
+            make(
+                Referral,
+                _quantity=2,
+                type=pick(ReferralType),
+                agency=pick(Agency),
+                referring_org=pick(Organisation),
+                referral_date=date.today(),
                 search_vector=None,
             )
-            mixer.cycle(2).blend(Clearance, condition=mixer.SELECT, task=mixer.SELECT)
-            mixer.cycle(2).blend(Location, referral=mixer.SELECT)
+            make(
+                Task,
+                _quantity=2,
+                type=pick(TaskType),
+                referral=pick(Referral),
+                state=pick(TaskState),
+                assigned_user=self.n_user,
+                search_vector=None,
+            )
+            make(Note, _quantity=2, referral=pick(Referral), type=pick(NoteType), search_vector=None)
+            make(Record, _quantity=2, referral=pick(Referral), search_vector=None)
+            make(ModelCondition, _quantity=2, category=pick(ConditionCategory))
+            make(
+                Condition,
+                _quantity=2,
+                referral=pick(Referral),
+                category=pick(ConditionCategory),
+                model_condition=pick(ModelCondition),
+                search_vector=None,
+            )
+            make(Clearance, _quantity=2, condition=pick(Condition), task=pick(Task))
+            make(Location, _quantity=2, referral=pick(Referral))
             # Generate some geometry in one Location.
             loc = Location.objects.first()
             loc.poly = Polygon(((0.0, 0.0), (0.0, 50.0), (50.0, 50.0), (50.0, 0.0), (0.0, 0.0)))
             loc.save()
-            mixer.cycle(2).blend(Bookmark, referral=mixer.SELECT, user=mixer.SELECT)
+            make(Bookmark, _quantity=2, referral=pick(Referral), user=pick(User))
 
 
 class ReferralLookupModelTest(PrsTestCase):
@@ -147,8 +158,8 @@ class ReferralLookupModelTest(PrsTestCase):
 
     def test_manager_methods(self):
         """Test the inherited ReferralLookup manager methods."""
-        mixer.cycle(2).blend(DopTrigger)  # Some extras.
-        obj_del = mixer.blend(DopTrigger)  # One to delete.
+        make(DopTrigger, _quantity=2)  # Some extras.
+        obj_del = make(DopTrigger)  # One to delete.
         obj_del.delete()
         all_pks = [i.pk for i in DopTrigger.objects.all()]
         current_pks = [i.pk for i in DopTrigger.objects.current()]
@@ -678,7 +689,14 @@ class ConditionTest(PrsTestCase):
     def test_add_clearance(self):
         """ """
         c = Condition.objects.first()
-        t = mixer.blend(Task, type=mixer.SELECT, referral=mixer.SELECT, state=mixer.SELECT, search_vector=None)
+        t = make(
+            Task,
+            type=pick(TaskType),
+            referral=pick(Referral),
+            state=pick(TaskState),
+            assigned_user=self.n_user,
+            search_vector=None,
+        )
         clear = c.add_clearance(t)
         self.assertIsInstance(clear, Clearance)
 

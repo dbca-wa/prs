@@ -80,15 +80,16 @@ Run console commands manually:
 
     python manage.py shell_plus
 
-Run a single Celery worker alongside the local webserver to test indexing:
+Run the asynchronous task worker alongside the local webserver to test
+indexing:
 
-    celery --app prs worker --loglevel INFO --events --without-heartbeat --without-gossip --without-mingle
+    python manage.py db_worker
 
-Note: a message broker service is required for Celery tasks to run; Redis
-is typically used for this purpose. The `CELERY_BROKER_URL` env variable
-should contain the broker URL value. Reference:
+Note: the task worker processes tasks stored in the database via the
+`django_tasks_db` backend, so no separate message broker service is
+required. Reference:
 
-<https://docs.celeryq.dev/en/stable/getting-started/backends-and-brokers/redis.html#broker-redis>
+<https://github.com/carsongee/django-tasks-db>
 
 ## Testing
 

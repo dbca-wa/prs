@@ -12,12 +12,12 @@ spec:
 apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:
-  name: prs-celery-pdb
+  name: prs-task-worker-pdb
 spec:
   minAvailable: 0
   selector:
     matchLabels:
-      app: prs-celery
+      app: prs-task-worker
       variant: prod
 ---
 apiVersion: policy/v1

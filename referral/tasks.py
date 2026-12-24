@@ -1,6 +1,6 @@
 import logging
 
-from celery import shared_task
+from django_tasks import task
 
 from indexer.utils import (
     get_typesense_client,
@@ -15,8 +15,8 @@ from referral.utils import get_uploaded_file_content
 LOGGER = logging.getLogger("prs")
 
 
-@shared_task(default_retry_delay=10, max_retries=1)
-def index_record(pk):
+@task
+def index_record(pk, attempt: int = 0):
     from referral.models import Record
 
     try:
@@ -26,14 +26,18 @@ def index_record(pk):
             # Set index=False to prevent an infinite save loop.
             record.save(index=False)
             return f"Indexed record {pk} file content"
-    except Record.DoesNotExist as exc:
-        raise index_record.retry(exc=exc)
+    except Record.DoesNotExist:
+        # Re-enqueue the task once in case of a save/enqueue transaction race.
+        if attempt < 1:
+            index_record.enqueue(pk=pk, attempt=attempt + 1)
+        else:
+            LOGGER.warning(f"Record {pk} does not exist; giving up after retry")
     except:
         raise
 
 
-@shared_task(default_retry_delay=10, max_retries=1)
-def index_object(pk, model, client=None):
+@task
+def index_object(pk, model, client=None, attempt: int = 0):
     """Index a single PRS referral app object."""
     if not client:
         client = get_typesense_client()
@@ -45,8 +49,12 @@ def index_object(pk, model, client=None):
             referral = Referral.objects.get(pk=pk)
             typesense_index_referral(referral, client)
             return f"Indexed referral {pk} in Typesense"
-        except Referral.DoesNotExist as exc:
-            raise index_object.retry(exc=exc)
+        except Referral.DoesNotExist:
+            # Re-enqueue the task once in case of a save/enqueue transaction race.
+            if attempt < 1:
+                index_object.enqueue(pk=pk, model=model, attempt=attempt + 1)
+            else:
+                LOGGER.warning(f"Referral {pk} does not exist; giving up after retry")
         except:
             raise
     elif model == "record":
@@ -56,8 +64,11 @@ def index_object(pk, model, client=None):
             record = Record.objects.get(pk=pk)
             typesense_index_record(record, client)
             return f"Indexed record {pk} in Typesense"
-        except Record.DoesNotExist as exc:
-            raise index_object.retry(exc=exc)
+        except Record.DoesNotExist:
+            if attempt < 1:
+                index_object.enqueue(pk=pk, model=model, attempt=attempt + 1)
+            else:
+                LOGGER.warning(f"Record {pk} does not exist; giving up after retry")
         except:
             raise
     elif model == "task":
@@ -67,8 +78,11 @@ def index_object(pk, model, client=None):
             task = Task.objects.get(pk=pk)
             typesense_index_task(task, client)
             return f"Indexed task {pk} in Typesense"
-        except Task.DoesNotExist as exc:
-            raise index_object.retry(exc=exc)
+        except Task.DoesNotExist:
+            if attempt < 1:
+                index_object.enqueue(pk=pk, model=model, attempt=attempt + 1)
+            else:
+                LOGGER.warning(f"Task {pk} does not exist; giving up after retry")
         except:
             raise
     elif model == "note":
@@ -78,8 +92,11 @@ def index_object(pk, model, client=None):
             note = Note.objects.get(pk=pk)
             typesense_index_note(note, client)
             return f"Indexed note {pk} in Typesense"
-        except Note.DoesNotExist as exc:
-            raise index_object.retry(exc=exc)
+        except Note.DoesNotExist:
+            if attempt < 1:
+                index_object.enqueue(pk=pk, model=model, attempt=attempt + 1)
+            else:
+                LOGGER.warning(f"Note {pk} does not exist; giving up after retry")
         except:
             raise
     elif model == "condition":
@@ -89,8 +106,11 @@ def index_object(pk, model, client=None):
             condition = Condition.objects.get(pk=pk)
             typesense_index_condition(condition, client)
             return f"Indexed condition {pk} in Typesense"
-        except Condition.DoesNotExist as exc:
-            raise index_object.retry(exc=exc)
+        except Condition.DoesNotExist:
+            if attempt < 1:
+                index_object.enqueue(pk=pk, model=model, attempt=attempt + 1)
+            else:
+                LOGGER.warning(f"Condition {pk} does not exist; giving up after retry")
         except:
             raise
     else:

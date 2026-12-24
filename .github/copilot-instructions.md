@@ -15,7 +15,7 @@ This is a Django 5.2 web application for the [Planning Referral System (PRS)](ht
 
 - Local webserver: `python manage.py runserver 0:8080`
 - Interactive shell: `python manage.py shell_plus`
-- Background Celery worker: `celery --app prs worker --loglevel INFO --events --without-heartbeat --without-gossip --without-mingle`
+- Background task worker: `python manage.py db_worker`
 
 ### Testing
 
@@ -39,7 +39,6 @@ This is a Django 5.2 web application for the [Planning Referral System (PRS)](ht
 
 - `settings.py` - Project configuration (includes media storage, GeoServer, email config)
 - `test-settings.py` - Test-specific settings (uses MD5 hashing, disables logging, etc.)
-- `celery.py` - Celery beat task scheduling
 - `middleware.py` - Custom middleware
 - `context_processors.py` - Template context injection
 - `urls.py`, `wsgi.py`, `api.py` - Core routing and WSGI
@@ -52,7 +51,7 @@ This is a Django 5.2 web application for the [Planning Referral System (PRS)](ht
 - `views.py` / `views_base.py` - Request handlers
 - `api_v3.py` - REST API endpoints (version 3)
 - `forms.py` - Django forms
-- `tasks.py` - Celery background tasks (indexing, email notifications)
+- `tasks.py` - Async background tasks (indexing, email notifications)
 - `utils.py` - Helper functions (text processing, geometry, document parsing)
 - `admin.py` - Django admin interface
 
@@ -71,7 +70,7 @@ This is a Django 5.2 web application for the [Planning Referral System (PRS)](ht
 ### Key Technologies
 
 - **Database**: PostgreSQL with PostGIS (geographic data support)
-- **Task Queue**: Celery with Redis broker
+- **Task Queue**: django-tasks with database backend (django-tasks-db)
 - **Search**: Typesense for full-text search and indexing
 - **Geospatial**: Shapely, Fiona, pyproj, GeoDjango (django.contrib.gis)
 - **Document Processing**: extract-msg (MSG files), pdfminer-six, docx2txt
@@ -105,12 +104,12 @@ This is a Django 5.2 web application for the [Planning Referral System (PRS)](ht
 - Always use `--settings prs.test-settings` when running tests
 - Do NOT run tests in parallel
 
-### Celery Tasks
+### Async Tasks
 
 - Tasks defined in `referral/tasks.py`
-- Decorators: `@shared_task` for async functions
+- Decorator: `@task` from django-tasks
 - Common tasks: `index_object`, `index_record` (for Typesense), email notifications
-- Worker typically runs with `--loglevel INFO` and `--without-gossip --without-mingle` flags (see README)
+- Enqueued via `.enqueue(...)`, executed by the `db_worker` management command (see README)
 
 ### File Uploads & Media Storage
 
