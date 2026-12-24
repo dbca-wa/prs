@@ -7,10 +7,10 @@ from django.core.files import File
 from django.core.files.base import ContentFile
 from django.test import override_settings
 from django.utils import timezone
-from mixer.backend.django import mixer
 
 from harvester import utils
 from harvester.models import EmailAttachment, EmailedReferral, RegionAssignee
+from prs.testing import make
 from referral.models import Agency, DopTrigger, LocalGovernment, Record, Referral, Region, Task
 from referral.test_models import PrsTestCase
 
@@ -20,8 +20,8 @@ User = get_user_model()
 class HarvesterModelTestCase(PrsTestCase):
     def setUp(self):
         super().setUp()
-        mixer.cycle(2).blend(RegionAssignee)
-        mixer.blend(LocalGovernment, name="BUNBURY", slug="bunbury")
+        make(RegionAssignee, _quantity=2)
+        make(LocalGovernment, name="BUNBURY", slug="bunbury")
         self.admin = User.objects.get_or_create(username="admin")
 
 
@@ -40,7 +40,7 @@ class EmailedReferralModelTest(HarvesterModelTestCase):
         email = open(os.path.join(curr, "test_data", "test_referral_email.txt"))
         email_body = email.read()
         email.close()
-        self.e_ref = mixer.blend(EmailedReferral, received=timezone.now(), body=email_body, processed=False)
+        self.e_ref = make(EmailedReferral, received=timezone.now(), body=email_body, processed=False)
         xml = File(open(os.path.join(curr, "test_data", "application.xml")))
         self.app_xml = EmailAttachment(emailed_referral=self.e_ref, name="application.xml")
         self.app_xml.attachment.save("application.xml", xml, save=False)
@@ -52,12 +52,12 @@ class EmailedReferralModelTest(HarvesterModelTestCase):
         self.app_letter.save()
         letter.close()
         # Generate some required related objects.
-        mixer.blend(Agency, name="Department of Biodiversity, Conservation and Attractions", slug="dbca")
-        mixer.blend(Region, name="Swan")
-        mixer.blend(DopTrigger, name="No Parks and Wildlife trigger")
+        make(Agency, name="Department of Biodiversity, Conservation and Attractions", slug="dbca")
+        make(Region, name="Swan")
+        make(DopTrigger, name="No Parks and Wildlife trigger")
 
     def _create_email_with_attachment(self, subject, *, name="application.xml", content=b"content", body="email body"):
-        referral = mixer.blend(EmailedReferral, subject=subject, body=body, processed=False)
+        referral = make(EmailedReferral, subject=subject, body=body, processed=False)
         attachment = EmailAttachment.objects.create(emailed_referral=referral, name=name)
         attachment.attachment.save(name, ContentFile(content), save=False)
         attachment.save()
@@ -116,7 +116,7 @@ class EmailedReferralModelTest(HarvesterModelTestCase):
 
     def test_harvest_skips_no_attachments(self):
         """Test the no-attachment skip path."""
-        e_ref = mixer.blend(EmailedReferral, subject="Standard email", body="Body", processed=False)
+        e_ref = make(EmailedReferral, subject="Standard email", body="Body", processed=False)
 
         actions = e_ref.harvest(create_locations=False, assignee=self.admin_user)
 
@@ -255,7 +255,7 @@ class EmailedReferralModelTest(HarvesterModelTestCase):
 
     def test_import_harvested_refs_calls_harvest(self):
         """Test import_harvested_refs() iterates captured harvested referrals."""
-        e_ref = mixer.blend(EmailedReferral, processed=False, referral=None)
+        make(EmailedReferral, processed=False, referral=None)
 
         with patch.object(EmailedReferral, "harvest", return_value=["harvested"]) as harvest_mock:
             actions = utils.import_harvested_refs()

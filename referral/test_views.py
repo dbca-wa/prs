@@ -12,16 +12,20 @@ from django.db import connection
 from django.test import Client
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
-from mixer.backend.django import mixer
 from taggit.models import Tag
 
+from prs.testing import make, pick
 from referral.models import (
+    Agency,
     Bookmark,
     Clearance,
     Condition,
+    ConditionCategory,
     DopTrigger,
     Location,
+    ModelCondition,
     Note,
+    NoteType,
     Organisation,
     Record,
     Referral,
@@ -82,28 +86,36 @@ class BaseViewTest(PrsViewsTestCase):
     def setUp(self):
         super().setUp()
         # Generate enough objects to paginate list views.
-        mixer.cycle(25).blend(
+        make(
             Referral,
-            type=mixer.SELECT,
-            agency=mixer.SELECT,
-            referring_org=mixer.SELECT,
+            _quantity=25,
+            type=pick(ReferralType),
+            agency=pick(Agency),
+            referring_org=pick(Organisation),
             referral_date=date.today(),
             search_vector=None,
         )
-        mixer.cycle(25).blend(Task, type=mixer.SELECT, referral=mixer.SELECT, state=mixer.SELECT, search_vector=None)
-        mixer.cycle(25).blend(Note, referral=mixer.SELECT, type=mixer.SELECT, note=mixer.RANDOM, search_vector=None)
-        mixer.cycle(25).blend(Record, referral=mixer.SELECT, search_vector=None)
-        mixer.cycle(25).blend(
-            Condition,
-            referral=mixer.SELECT,
-            category=mixer.SELECT,
-            condition=mixer.RANDOM,
-            model_condition=mixer.SELECT,
-            proposed_condition=mixer.RANDOM,
+        make(
+            Task,
+            _quantity=25,
+            type=pick(TaskType),
+            referral=pick(Referral),
+            state=pick(TaskState),
+            assigned_user=self.n_user,
             search_vector=None,
         )
-        mixer.cycle(25).blend(Clearance, condition=mixer.SELECT, task=mixer.SELECT)
-        mixer.cycle(25).blend(Location, referral=mixer.SELECT)
+        make(Note, _quantity=25, referral=pick(Referral), type=pick(NoteType), search_vector=None)
+        make(Record, _quantity=25, referral=pick(Referral), search_vector=None)
+        make(
+            Condition,
+            _quantity=25,
+            referral=pick(Referral),
+            category=pick(ConditionCategory),
+            model_condition=pick(ModelCondition),
+            search_vector=None,
+        )
+        make(Clearance, _quantity=25, condition=pick(Condition), task=pick(Task))
+        make(Location, _quantity=25, referral=pick(Referral))
 
     def test_get(self):
         """Test prs_object_list view for each model type"""
@@ -136,7 +148,15 @@ class SiteHomeTest(PrsViewsTestCase):
         """Rendering more task rows must not add queries (no N+1)."""
         baseline = self.get_query_count()
         ongoing = TaskState.objects.get(name="In progress")
-        mixer.cycle(5).blend(Task, referral=mixer.SELECT, type=mixer.SELECT, state=ongoing, assigned_user=self.n_user, search_vector=None)
+        make(
+            Task,
+            _quantity=5,
+            referral=pick(Referral),
+            type=pick(TaskType),
+            state=ongoing,
+            assigned_user=self.n_user,
+            search_vector=None,
+        )
         self.assertEqual(self.get_query_count(), baseline)
 
     def test_query_budget(self):
@@ -294,10 +314,18 @@ class ReferralDetailQueryCountTest(PrsViewsTestCase):
     def test_child_rows_do_not_add_queries(self):
         """Rendering extra child rows must not add queries."""
         baseline = self.get_query_count()
-        mixer.cycle(5).blend(Task, referral=self.ref, type=mixer.SELECT, state=mixer.SELECT, assigned_user=self.n_user, search_vector=None)
-        mixer.cycle(5).blend(Note, referral=self.ref, type=mixer.SELECT, note=mixer.RANDOM, search_vector=None)
-        mixer.cycle(5).blend(Record, referral=self.ref, search_vector=None)
-        mixer.cycle(5).blend(Location, referral=self.ref)
+        make(
+            Task,
+            _quantity=5,
+            referral=self.ref,
+            type=pick(TaskType),
+            state=pick(TaskState),
+            assigned_user=self.n_user,
+            search_vector=None,
+        )
+        make(Note, _quantity=5, referral=self.ref, type=pick(NoteType), search_vector=None)
+        make(Record, _quantity=5, referral=self.ref, search_vector=None)
+        make(Location, _quantity=5, referral=self.ref)
         self.assertEqual(self.get_query_count(), baseline)
 
     def test_query_budget(self):
@@ -415,13 +443,12 @@ class ReferralCreateChildTest(PrsViewsTestCase):
         super().setUp()
         self.ref = Referral.objects.first()
         # Ensure that conditions with 'approved' text exist on the referral.
-        mixer.cycle(3).blend(
+        make(
             Condition,
+            _quantity=3,
             referral=self.ref,
-            category=mixer.SELECT,
-            condition=mixer.RANDOM,
-            model_condition=mixer.SELECT,
-            proposed_condition=mixer.RANDOM,
+            category=pick(ConditionCategory),
+            model_condition=pick(ModelCondition),
             search_vector=None,
         )
         for i in Condition.objects.filter(referral=self.ref):
@@ -624,9 +651,9 @@ class ReferralCreateChildTest(PrsViewsTestCase):
     def test_relate_existing_object_to_task(self):
         """Test POST to relate existing note/record to a task"""
         # First, ensure that a task, record and note all exist.
-        task = mixer.blend(Task, referral=self.ref, search_vector=None)
-        note = mixer.blend(Note, referral=self.ref, search_vector=None)
-        record = mixer.blend(Record, referral=self.ref, search_vector=None)
+        task = make(Task, referral=self.ref, assigned_user=self.n_user, search_vector=None)
+        note = make(Note, referral=self.ref, search_vector=None)
+        record = make(Record, referral=self.ref, search_vector=None)
         init_records = task.records.count()
         init_notes = task.notes.count()
         url = reverse(
@@ -656,7 +683,7 @@ class ReferralCreateChildTest(PrsViewsTestCase):
 
     def test_relate_new_object_to_task(self):
         """Test POST to relate new note/record to a task"""
-        task = mixer.blend(Task, referral=self.ref, search_vector=None)
+        task = make(Task, referral=self.ref, assigned_user=self.n_user, search_vector=None)
         init_records = task.records.count()
         init_notes = task.notes.count()
         url = reverse(
@@ -841,9 +868,8 @@ class TagListTest(PrsViewsTestCase):
     def setUp(self):
         super().setUp()
         # Create a bunch of additional Tags.
-        tags = (tag for tag in ["tag1", "tag2", "tag3", "tag4", "tag5"])
-        for _ in range(5):
-            mixer.blend(Tag, name=tags)
+        for tag in ["tag1", "tag2", "tag3", "tag4", "tag5"]:
+            make(Tag, name=tag)
 
     def test_get(self):
         """Test that the rendered response contains text of all tags"""
