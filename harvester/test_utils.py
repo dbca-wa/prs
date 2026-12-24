@@ -8,7 +8,7 @@ from harvester.utils import query_slip, query_slip_esri
 
 class SlipQueryTest(SimpleTestCase):
     """Outbound HTTP requests to the SLIP services must always specify a timeout,
-    so an unresponsive upstream service cannot block a Celery worker indefinitely.
+    so an unresponsive upstream service cannot block a task worker indefinitely.
     """
 
     def test_query_slip_sets_timeout(self):

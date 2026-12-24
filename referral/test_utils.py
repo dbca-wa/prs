@@ -177,7 +177,7 @@ class UtilsTest(PrsTestCase):
 
 class HttpRequestTimeoutTest(SimpleTestCase):
     """Outbound HTTP requests must always specify a timeout, so an unresponsive
-    upstream service cannot block a web or Celery worker indefinitely.
+    upstream service cannot block a web or task worker indefinitely.
     """
 
     def test_wfs_getfeature_sets_timeout(self):

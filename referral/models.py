@@ -479,7 +479,7 @@ class Referral(ReferralBaseModel):
 
         # Index the referral.
         try:
-            index_object.delay_on_commit(pk=self.pk, model="referral")
+            index_object.enqueue(pk=self.pk, model="referral")
         except Exception:
             # Indexing failure should never block or return an exception. Log the error to stdout.
             LOGGER.exception(f"Error during indexing referral {self}")
@@ -796,7 +796,7 @@ class Task(ReferralBaseModel):
 
         # Index the task.
         try:
-            index_object.delay_on_commit(pk=self.pk, model="task")
+            index_object.enqueue(pk=self.pk, model="task")
         except Exception:
             # Indexing failure should never block or return an exception. Log the error to stdout.
             LOGGER.exception(f"Error during indexing task {self}")
@@ -1135,8 +1135,8 @@ class Record(ReferralBaseModel):
         # Index the record file content.
         try:
             if index:
-                index_object.delay_on_commit(pk=self.pk, model="record")
-                index_record.delay_on_commit(pk=self.pk)
+                index_object.enqueue(pk=self.pk, model="record")
+                index_record.enqueue(pk=self.pk)
         except Exception:
             # Indexing failure should never block or return an exception. Log the error to stdout.
             LOGGER.exception(f"Error indexing record {self}")
@@ -1345,7 +1345,7 @@ class Note(ReferralBaseModel):
 
         # Index the note.
         try:
-            index_object.delay_on_commit(pk=self.pk, model="note")
+            index_object.enqueue(pk=self.pk, model="note")
         except Exception:
             # Indexing failure should never block or return an exception. Log the error to stdout.
             LOGGER.exception(f"Error during indexing note {self}")
@@ -1549,7 +1549,7 @@ class Condition(ReferralBaseModel):
         # Index the condition.
         if self.referral:
             try:
-                index_object.delay_on_commit(pk=self.pk, model="condition")
+                index_object.enqueue(pk=self.pk, model="condition")
             except Exception:
                 LOGGER.exception(f"Error during indexing condition {self}")
 

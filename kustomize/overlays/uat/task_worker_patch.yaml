@@ -1,0 +1,14 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: prs-task-worker
+spec:
+  template:
+    spec:
+      containers:
+        - name: prs-task-worker
+          command: ['python']
+          args: ['manage.py', 'db_worker']
+          envFrom:
+            - secretRef:
+                name: prs-env-uat
