@@ -1,3 +1,4 @@
+import logging
 import os
 import sys
 import tomllib
@@ -380,21 +381,26 @@ def sentry_excluded_exceptions(event, hint):
 SENTRY_DSN = env("SENTRY_DSN", None)
 SENTRY_SAMPLE_RATE = env("SENTRY_SAMPLE_RATE", 1.0)  # Error sampling rate
 SENTRY_TRANSACTION_SAMPLE_RATE = env("SENTRY_TRANSACTION_SAMPLE_RATE", 0.0)  # Transaction sampling
-SENTRY_PROFILES_SAMPLE_RATE = env("SENTRY_PROFILES_SAMPLE_RATE", 0.0)  # Proportion of sampled transactions to profile.
 SENTRY_ENVIRONMENT = env("SENTRY_ENVIRONMENT", None)
 if SENTRY_DSN and SENTRY_ENVIRONMENT:
     import sentry_sdk
     from sentry_sdk.integrations.django import DjangoIntegration
+    from sentry_sdk.integrations.logging import LoggingIntegration
 
     sentry_sdk.init(
         dsn=SENTRY_DSN,
         sample_rate=SENTRY_SAMPLE_RATE,
         traces_sample_rate=SENTRY_TRANSACTION_SAMPLE_RATE,
-        profiles_sample_rate=SENTRY_PROFILES_SAMPLE_RATE,
         environment=SENTRY_ENVIRONMENT,
         release=APPLICATION_VERSION_NO,
         before_send=sentry_excluded_exceptions,
-        integrations=[DjangoIntegration(cache_spans=True)],
+        integrations=[
+            DjangoIntegration(cache_spans=True),
+            LoggingIntegration(
+                breadcrumb_level=logging.WARNING,
+                event_level=logging.ERROR,
+            ),
+        ],
     )
 
 # Sentry crons
