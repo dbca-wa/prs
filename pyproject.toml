@@ -34,7 +34,7 @@ dependencies = [
   "django-crum==0.7.9",
   "sentry-sdk==3.1.0",
   "redis==8.2.0",
-  "xlsxwriter==3.3.4",
+  "xlsxwriter==3.3.6",
   "django-storages[azure]==1.14.6",
   "shapely==2.2.0",
   "fiona==1.10.1",
