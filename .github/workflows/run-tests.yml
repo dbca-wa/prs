@@ -40,15 +40,6 @@ jobs:
         ports:
           - 5432:5432
         options: --mount type=tmpfs,destination=/var/lib/postgresql/data --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 5
-      rabbitmq:
-        image: rabbitmq:3-alpine
-        ports:
-          - 5672:5672
-        options: >-
-          --health-cmd "rabbitmq-diagnostics -q ping"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
     steps:
       - name: Install GDAL
         run: |
@@ -73,9 +64,6 @@ jobs:
 
       - name: Run DB migrations
         run: uv run python manage.py migrate
-
-      - name: Run Celery worker for tests
-        run: uv run celery --app prs worker --loglevel error --detach
 
       - name: Run tests
         run: |
